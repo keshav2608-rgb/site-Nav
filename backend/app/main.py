@@ -9,8 +9,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.api.v1 import approvals, auth, stream, tasks
 from app.core.config import config
 from app.core.db import engine
+from app.core.guards import install_guards
 from app.observability.telemetry import install
 from app.rag.router import router as knowledge
 
@@ -27,6 +29,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="SiteNav API", version="1.0", lifespan=lifespan, max_body_size=12 * 1024 * 1024)
+install_guards(app)
 install(app)
 app.add_middleware(
     CORSMiddleware,
@@ -35,7 +38,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
-app.include_router(knowledge, prefix="/api/v1")
+for router in (auth.router, tasks.router, approvals.router, knowledge):
+    app.include_router(router, prefix="/api/v1")
+app.include_router(stream.router)
 
 
 class Probe(BaseModel):

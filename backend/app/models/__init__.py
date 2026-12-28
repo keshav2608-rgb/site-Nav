@@ -90,3 +90,9 @@ class Audit(Owned, Base):
     __tablename__ = "audit"
     operation: Mapped[str]
     resource_id: Mapped[str | None]
+
+
+class PasswordReset(Owned, Base):
+    __tablename__ = "password_resets"
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

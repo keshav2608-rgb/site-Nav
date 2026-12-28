@@ -1,0 +1,137 @@
+"""Deterministic planner for the intercepted fixture. No live search claims."""
+
+import re
+from urllib.parse import urlsplit
+
+from app.agents.providers import AgentError, Choice, Evidence
+from app.browser.tools import Action
+
+HOME = "https://demo.test/"
+SKILLS = (
+    "Python",
+    "FastAPI",
+    "React",
+    "PostgreSQL",
+    "Remote",
+    "London",
+    "Berlin",
+    "Redis",
+    "Docker",
+    "SQL",
+)
+
+
+def skills(context):
+    text = " ".join(
+        [d["text"] for d in context.get("documents", [])]
+        + [m["content"] for m in context.get("memories", [])]
+    )
+    return [skill for skill in SKILLS if re.search(r"\b" + skill + r"\b", text, re.I)]
+
+
+def query(instruction, context):
+    match = re.search(r"(?:search for|find|look for)\s+(.+)", instruction, re.I)
+    term = match[1] if match else "Python developer internships"
+    if "repeat" in instruction.lower() and context.get("history"):
+        previous = context["history"][0]
+        if isinstance(previous, dict):
+            term = previous.get("instruction") or term
+    return (term[:100].strip(". ") + " " + " ".join(skills(context))).strip()[:180]
+
+
+class OfflineProvider:
+    usage = {"tokens": 0, "cost": 0.0, "calls": 0, "latency_ms": 0}
+
+    async def choose(self, instruction, context, observation, history, image):
+        intent = instruction.lower()
+        steps = []
+
+        def add(label, name, **args):
+            steps.append((label, Action(name=name, **args)))
+
+        link = re.search(r"https://[^\s<>]+", instruction)
+        mode = "search"
+        if link:
+            mode = "read"
+            url = link[0].rstrip(".,")
+        else:
+            if "injection" in intent:
+                mode = "injection"
+            elif "login" in intent or "sign in" in intent:
+                mode = "login"
+            elif "popup" in intent:
+                mode = "popup"
+            elif "delay" in intent:
+                mode = "delayed"
+            elif re.search(r"\b(apply|application|submit|fill)\b", intent):
+                mode = "apply"
+            elif "laptop" in intent or "product" in intent:
+                mode = "products"
+            elif not re.search(r"search|research|intern|job|role|repeat|missing|career", intent):
+                raise AgentError(
+                    "Offline tasks support internship search, laptop comparison, application and HTTPS page reading"
+                )
+            url = HOME + ("" if mode == "search" else mode)
+        add("Open " + ("requested page" if link else "offline " + mode), "open_url", url=url)
+        failed = any(h.get("error") for h in history)
+        good = [h for h in history if not h.get("error")]
+        if mode == "search":
+            target = "Keywords" if "missing" in intent and not failed else "Search"
+            add(
+                "Rediscover search field" if failed else "Enter search criteria",
+                "type_text",
+                target=target,
+                value=query(instruction, context),
+            )
+            add("Search directory", "press_key", target="Search", value="Enter")
+            add("Read second results page", "click_element", target="Next")
+        if mode == "apply":
+            add("Fill sample profile", "type_text", target="Full name", value="Alex Morgan")
+            if not re.search("do not submit|without submitting|don't submit", intent):
+                add(
+                    "Request approval and submit demo", "click_element", target="Submit application"
+                )
+        if mode == "popup":
+            add("Dismiss welcome dialog", "click_element", target="Dismiss")
+        if mode == "delayed":
+            add("Wait for Ready", "wait_for_element", target="Ready")
+        if len(good) < len(steps):
+            label, action = steps[len(good)]
+            if any(
+                h.get("error") and h.get("action") == action.model_dump(exclude_none=True)
+                for h in history
+            ):
+                raise AgentError("Action failed without a safe alternative")
+            return Choice(
+                remaining=[s[0] for s in steps[len(good) :]] + ["Verify evidence"], action=action
+            )
+        text = observation.get("text", "")
+        if mode == "search":
+            evidence = []
+            for item in good:
+                page = item["observation"]
+                if urlsplit(page["url"]).path != "/search":
+                    continue
+                lines = [s.strip() for s in page["text"].splitlines() if s.strip()]
+                for pos, line in enumerate(lines[:-1]):
+                    if " Intern • " in line:
+                        evidence.append(
+                            Evidence(url=page["url"], excerpt=line + " " + lines[pos + 1])
+                        )
+            if len({e.excerpt for e in evidence}) != 5 or len({e.url for e in evidence}) != 2:
+                raise AgentError("Incomplete directory results")
+            terms = skills(context)
+            evidence.sort(
+                key=lambda e: sum(term.lower() in e.excerpt.lower() for term in terms), reverse=True
+            )
+            return Choice(remaining=[], evidence=evidence)
+        if mode == "apply" and len(steps) == 3 and "Application submitted" not in text:
+            raise AgentError("Submission unconfirmed")
+        if mode == "popup" and "Dismiss" in text:
+            raise AgentError("Popup still visible")
+        if mode == "products" and text.count("/5") < 3:
+            raise AgentError("Comparison incomplete")
+        excerpt = {"injection": "Public listing", "delayed": "Ready"}.get(mode, text[:1800])
+        if not excerpt.strip():
+            raise AgentError("No page evidence")
+        return Choice(remaining=[], evidence=[Evidence(url=observation["url"], excerpt=excerpt)])
