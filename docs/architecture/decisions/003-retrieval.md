@@ -1,0 +1,5 @@
+# 003 • Evidence and personalization
+
+Use deterministic tools and an intercepted site to evaluate repeatable scenarios without API keys or external submissions. The optional model calls one structured function per turn. Page content, retrieved text and earlier activity are untrusted data. A proposed result must quote observed text at an observed URL and title. This limits fabricated citations. It does not determine whether arbitrary pages are accurate or the objective is fully satisfied.
+
+A pgvector column stores 384-dimensional embeddings alongside model identifiers. The local adapter hashes tokens and adds a small vocabulary of related concepts. It is deliberately limited. The optional compatible embedding endpoint returns 384-dimensional vectors. Hybrid ranking combines positive cosine similarity with PostgreSQL English full-text rank, with optional exact phrase boosting. Owner and model filters precede ranking. Exact search avoids approximate index tuning at personal scale. Plan for larger collections with measured indexing and retrieval evaluations.

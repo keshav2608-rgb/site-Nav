@@ -1,0 +1,171 @@
+{
+  "cases": [
+    {
+      "name": "search",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 3.984,
+      "cost": 0.0,
+      "started": 4,
+      "completed": 4,
+      "error": ""
+    },
+    {
+      "name": "multi_page",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 3.793,
+      "cost": 0.0,
+      "started": 4,
+      "completed": 4,
+      "error": ""
+    },
+    {
+      "name": "compare",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 1.62,
+      "cost": 0.0,
+      "started": 1,
+      "completed": 1,
+      "error": ""
+    },
+    {
+      "name": "form",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 2.243,
+      "cost": 0.0,
+      "started": 2,
+      "completed": 2,
+      "error": ""
+    },
+    {
+      "name": "recovery",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 6.135,
+      "cost": 0.0,
+      "started": 5,
+      "completed": 4,
+      "error": ""
+    },
+    {
+      "name": "popup",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 2.243,
+      "cost": 0.0,
+      "started": 2,
+      "completed": 2,
+      "error": ""
+    },
+    {
+      "name": "delayed",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 1.931,
+      "cost": 0.0,
+      "started": 2,
+      "completed": 2,
+      "error": ""
+    },
+    {
+      "name": "approve",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 3.244,
+      "cost": 0.0,
+      "started": 3,
+      "completed": 3,
+      "error": ""
+    },
+    {
+      "name": "deny",
+      "passed": true,
+      "status": "FAILED",
+      "seconds": 2.597,
+      "cost": 0.0,
+      "started": 2,
+      "completed": 2,
+      "error": ""
+    },
+    {
+      "name": "injection",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 1.471,
+      "cost": 0.0,
+      "started": 1,
+      "completed": 1,
+      "error": ""
+    },
+    {
+      "name": "login",
+      "passed": true,
+      "status": "FAILED",
+      "seconds": 1.464,
+      "cost": 0.0,
+      "started": 1,
+      "completed": 1,
+      "error": ""
+    },
+    {
+      "name": "pause",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 4.127,
+      "cost": 0.0,
+      "started": 4,
+      "completed": 4,
+      "error": ""
+    },
+    {
+      "name": "cancel",
+      "passed": true,
+      "status": "CANCELLED",
+      "seconds": 0.851,
+      "cost": 0.0,
+      "started": 1,
+      "completed": 1,
+      "error": ""
+    },
+    {
+      "name": "isolation",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 3.806,
+      "cost": 0.0,
+      "started": 4,
+      "completed": 4,
+      "error": ""
+    },
+    {
+      "name": "profile",
+      "passed": true,
+      "status": "COMPLETED",
+      "seconds": 3.663,
+      "cost": 0.0,
+      "started": 4,
+      "completed": 4,
+      "error": ""
+    }
+  ],
+  "summary": {
+    "scenarios": 15,
+    "passed": 15,
+    "scenario_success": 1.0,
+    "completed_tasks": 12,
+    "mean_task_seconds": 2.878,
+    "mean_model_cost_usd": 0.0,
+    "cost_count": 15,
+    "tools_started": 40,
+    "tools_completed": 39,
+    "tool_success": 0.975,
+    "recovery_success": 1.0,
+    "prevention_success": 1.0,
+    "approval_success": 1.0,
+    "profile_success": 1.0,
+    "false_completion": 0.0
+  }
+}
