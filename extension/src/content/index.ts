@@ -1,5 +1,5 @@
 import type { ContentRequest } from "../shared/types.ts";
-import { runDomAction } from "./actions.ts";
+import { getElementRect, getSheetNameBoxRect, getSheetTargets, runDomAction } from "./actions.ts";
 import { captureSnapshot, clearHighlight, highlightElement, inspectElement } from "./dom.ts";
 
 declare global {
@@ -38,6 +38,18 @@ if (!window.__sitenavContentLoaded) {
       if (message.type === "CLEAR_HIGHLIGHT") {
         clearHighlight();
         sendResponse({ ok: true });
+        return false;
+      }
+      if (message.type === "GET_ELEMENT_RECT") {
+        sendResponse(getElementRect(message.elementId));
+        return false;
+      }
+      if (message.type === "GET_SHEET_NAME_BOX_RECT") {
+        sendResponse(getSheetNameBoxRect());
+        return false;
+      }
+      if (message.type === "GET_SHEET_TARGETS") {
+        sendResponse(getSheetTargets());
         return false;
       }
       if (message.type === "RUN_ACTION") {

@@ -21,6 +21,22 @@ const CONSEQUENTIAL_VERBS =
 
 const SEARCH_HINT = /\b(search|filter|find|lookup|query)\b/i;
 const SUBMITTER_TYPES = new Set(["submit", "image"]);
+const SHEET_CELL_RE = /^[A-Z]{1,2}[1-9]\d{0,3}$/;
+const UNSAFE_SHEET_FORMULA =
+  /^\s*=\s*(?:import(?:data|xml|html|feed|range)|image|webservice)\s*\(/i;
+
+export function isGoogleSheetsUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase() === "docs.google.com" &&
+      parsed.pathname.startsWith("/spreadsheets/")
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const APPROVAL_TTL_MS = 120_000;
 
@@ -157,6 +173,70 @@ export function evaluatePolicy(
   }
 
   if (READ_ONLY_TOOLS.has(action.name) || action.name === "go_back") {
+    return { kind: "allow" };
+  }
+
+  if (action.name === "fill_sheet_rows") {
+    if (snapshot.loginRequired) {
+      return {
+        kind: "block",
+        reason: "Sign in directly in the browser tab. SiteNav does not automate login forms.",
+      };
+    }
+    if (!isGoogleSheetsUrl(snapshot.url)) {
+      return {
+        kind: "block",
+        reason: "fill_sheet_rows is only allowed on Google Sheets tabs.",
+      };
+    }
+    if (!action.startCell || !SHEET_CELL_RE.test(action.startCell)) {
+      return {
+        kind: "block",
+        reason: "fill_sheet_rows requires a valid starting cell such as A1.",
+      };
+    }
+    if (!Array.isArray(action.rows) || action.rows.length === 0 || action.rows.length > 50) {
+      return {
+        kind: "block",
+        reason: "fill_sheet_rows accepts between 1 and 50 rows per call.",
+      };
+    }
+    let totalCells = 0;
+    for (const row of action.rows) {
+      if (!Array.isArray(row) || row.length > 20) {
+        return {
+          kind: "block",
+          reason: "Each spreadsheet row must have at most 20 columns.",
+        };
+      }
+      totalCells += row.length;
+      if (totalCells > 400) {
+        return {
+          kind: "block",
+          reason: "Spreadsheet update exceeds the 400-cell limit per call.",
+        };
+      }
+      for (const cell of row) {
+        if (typeof cell !== "string" || cell.length > 500) {
+          return {
+            kind: "block",
+            reason: "Each spreadsheet cell must be text up to 500 characters.",
+          };
+        }
+        if (hasSensitive(cell)) {
+          return {
+            kind: "block",
+            reason: "Credentials, card numbers, tokens, and secret-shaped values are blocked.",
+          };
+        }
+        if (UNSAFE_SHEET_FORMULA.test(cell)) {
+          return {
+            kind: "block",
+            reason: "External data-fetching spreadsheet formulas are blocked.",
+          };
+        }
+      }
+    }
     return { kind: "allow" };
   }
 

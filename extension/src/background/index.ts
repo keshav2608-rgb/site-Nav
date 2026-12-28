@@ -1,3 +1,4 @@
+import { isGoogleSheetsUrl } from "../shared/policy.ts";
 import { checkUrlAllowed, redactUrl } from "../shared/privacy.ts";
 import {
   loadConfig,
@@ -11,11 +12,20 @@ import type {
   AgentAction,
   ContentRequest,
   ElementInspectResult,
+  ElementRectResult,
   PageSnapshot,
   PanelPush,
   PanelRequest,
+  SheetTargetsResult,
 } from "../shared/types.ts";
 import { CopilotAgent, type TabBridge } from "./agent.ts";
+import {
+  clickPointTrusted,
+  detachTab,
+  fillSheetRowsTrusted,
+  pressKeyTrusted,
+  replaceActiveTextTrusted,
+} from "./debugger.ts";
 
 async function ensureContentScript(tabId: number): Promise<void> {
   const tab = await chrome.tabs.get(tabId);
@@ -136,7 +146,56 @@ const bridge: TabBridge = {
     return sendToContent<ElementInspectResult>(tabId, { type: "VERIFY_ELEMENT", elementId });
   },
   async runAction(tabId: number, action: AgentAction): Promise<ActionResult> {
+    if (action.name === "fill_sheet_rows") {
+      if (!action.startCell || !action.rows?.length) {
+        return { ok: false, error: "Spreadsheet fill requires startCell and rows." };
+      }
+      const tab = await chrome.tabs.get(tabId);
+      if (!isGoogleSheetsUrl(tab.url || "")) {
+        return { ok: false, error: "fill_sheet_rows is only allowed on Google Sheets tabs." };
+      }
+      return fillSheetRowsTrusted(
+        tabId,
+        () => sendToContent<SheetTargetsResult>(tabId, { type: "GET_SHEET_TARGETS" }),
+        action.startCell,
+        action.rows,
+      );
+    }
+
+    const tab = await chrome.tabs.get(tabId);
+    if (
+      isGoogleSheetsUrl(tab.url || "") &&
+      (action.name === "click_element" ||
+        action.name === "type_text" ||
+        action.name === "press_key")
+    ) {
+      if (action.name === "press_key" && action.key) {
+        await pressKeyTrusted(tabId, action.key);
+        return { ok: true, detail: `Pressed ${action.key}` };
+      }
+      if (action.elementId) {
+        const rect = await sendToContent<ElementRectResult>(tabId, {
+          type: "GET_ELEMENT_RECT",
+          elementId: action.elementId,
+        });
+        if (rect.found && rect.x !== undefined && rect.y !== undefined) {
+          await clickPointTrusted(tabId, rect.x, rect.y);
+          if (action.name === "click_element") {
+            return {
+              ok: true,
+              detail: `Clicked ${action.label || `element #${action.elementId}`}`,
+            };
+          }
+          await replaceActiveTextTrusted(tabId, action.text ?? action.value ?? "");
+          return { ok: true, detail: `Entered text into ${action.label || "field"}` };
+        }
+      }
+    }
+
     return sendToContent<ActionResult>(tabId, { type: "RUN_ACTION", action });
+  },
+  async releaseTab(tabId: number): Promise<void> {
+    await detachTab(tabId);
   },
   async highlight(tabId: number, elementId: number, label: string): Promise<void> {
     await sendToContent(tabId, { type: "HIGHLIGHT", elementId, label });

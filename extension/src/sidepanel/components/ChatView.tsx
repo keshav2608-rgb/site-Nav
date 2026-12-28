@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { safeHostname } from "../../shared/privacy.ts";
 import type { AgentMode, RunState } from "../../shared/types.ts";
 import { ApprovalCard } from "./ApprovalCard.tsx";
+import { MarkdownText } from "./MarkdownText.tsx";
 import { StepList } from "./StepList.tsx";
 
 interface ChatViewProps {
@@ -160,17 +161,17 @@ export function ChatView(props: ChatViewProps) {
                     <StepList steps={msg.steps} active={msg.status === "running"} />
                   )}
 
-                  {msg.text && (
-                    <div
-                      className="text-[13.5px] leading-relaxed whitespace-pre-wrap"
-                      style={{
-                        color: msg.status === "error" ? "var(--red)" : "var(--ink)",
-                        maxWidth: "65ch",
-                      }}
-                    >
-                      {msg.text}
-                    </div>
-                  )}
+                  {msg.text &&
+                    (msg.status === "error" ? (
+                      <div
+                        className="text-[13.5px] leading-relaxed whitespace-pre-wrap"
+                        style={{ color: "var(--red)", maxWidth: "65ch" }}
+                      >
+                        {msg.text}
+                      </div>
+                    ) : (
+                      <MarkdownText text={msg.text} />
+                    ))}
 
                   {msg.status === "running" && !msg.text && !props.state.pendingApproval && (
                     <span className="text-xs" style={{ color: "var(--dim)" }} role="status">
@@ -223,11 +224,13 @@ export function ChatView(props: ChatViewProps) {
           ))
         )}
 
-        {props.state.error && props.state.status === "error" && (
-          <p className="m-0 sn-alert" role="alert">
-            {props.state.error}
-          </p>
-        )}
+        {props.state.error &&
+          props.state.status === "error" &&
+          props.state.messages.at(-1)?.status !== "error" && (
+            <p className="m-0 sn-alert" role="alert">
+              {props.state.error}
+            </p>
+          )}
 
         <div ref={endRef} />
       </div>

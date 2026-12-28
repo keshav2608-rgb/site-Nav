@@ -463,11 +463,20 @@ function extractVisibleText(): string {
 }
 
 function detectSensitivePage(): boolean {
+  const host = location.hostname.toLowerCase();
+  if (host === "accounts.google.com" || host === "login.microsoftonline.com") {
+    return true;
+  }
   const sensitiveInputs = document.querySelectorAll(
     "input[type='password'], input[autocomplete*='one-time-code'], input[autocomplete*='cc-']",
   );
-  if (sensitiveInputs.length > 0) return true;
+  for (const input of Array.from(sensitiveInputs)) {
+    if (isVisible(input)) return true;
+  }
   for (const frame of Array.from(document.querySelectorAll("iframe"))) {
+    if (!isVisible(frame)) continue;
+    const rect = frame.getBoundingClientRect();
+    if (rect.width < 80 || rect.height < 60) continue;
     const src = frame.getAttribute("src") || "";
     if (PAYMENT_IFRAME_HINT.test(src)) return true;
   }

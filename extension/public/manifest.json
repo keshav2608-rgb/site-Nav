@@ -3,7 +3,7 @@
   "name": "SiteNav Copilot",
   "version": "0.1.0",
   "description": "Live side-panel AI chat copilot that reads and acts on the active website with explicit approvals.",
-  "permissions": ["sidePanel", "storage", "tabs", "scripting", "activeTab"],
+  "permissions": ["sidePanel", "storage", "tabs", "scripting", "activeTab", "debugger"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_title": "Open SiteNav Copilot",

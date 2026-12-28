@@ -1,5 +1,10 @@
 import { hasSensitive } from "../shared/privacy.ts";
-import type { ActionResult, AgentAction } from "../shared/types.ts";
+import type {
+  ActionResult,
+  AgentAction,
+  ElementRectResult,
+  SheetTargetsResult,
+} from "../shared/types.ts";
 import {
   clearHighlight,
   findByIndex,
@@ -36,6 +41,90 @@ function setNativeSelectValue(el: HTMLSelectElement, raw: string): boolean {
   el.dispatchEvent(new Event("input", { bubbles: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
   return true;
+}
+
+function centerRect(el: HTMLElement): ElementRectResult {
+  el.scrollIntoView({ block: "nearest", behavior: "instant" });
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return { found: false, error: "Target element is not visible." };
+  }
+  return {
+    found: true,
+    x: Math.round(rect.left + rect.width / 2),
+    y: Math.round(rect.top + rect.height / 2),
+  };
+}
+
+export function getElementRect(elementId: number): ElementRectResult {
+  const el = findByIndex(elementId);
+  if (!(el instanceof HTMLElement)) {
+    return { found: false, error: "Target element is no longer on the page." };
+  }
+  if (isSensitiveElement(el)) {
+    return { found: false, error: "Sensitive input fields are blocked." };
+  }
+  return centerRect(el);
+}
+
+export function getSheetNameBoxRect(): ElementRectResult {
+  const el = document.querySelector<HTMLElement>(
+    '#t-name-box, input.waffle-name-box, input[aria-label*="Name box" i]',
+  );
+  if (!el) {
+    return { found: false, error: "Google Sheets Name Box was not found on this tab." };
+  }
+  return centerRect(el);
+}
+
+export function getSheetTargets(): SheetTargetsResult {
+  const nameBox = getSheetNameBoxRect();
+  const formulaEl = document.querySelector<HTMLElement>(
+    '#t-formula-bar-input .cell-input, #t-formula-bar-input [contenteditable="true"], #t-formula-bar-input-container .cell-input, [aria-label*="formula bar" i][contenteditable="true"], .formula-input .cell-input',
+  );
+  if (!formulaEl) {
+    return { nameBox, formulaBar: { found: false } };
+  }
+  const rect = centerRect(formulaEl);
+  const rawText = (formulaEl.textContent || "").replace(/\u200b/g, "").trim();
+  const safeText = hasSensitive(rawText) ? "[redacted]" : rawText.slice(0, 500);
+  return { nameBox, formulaBar: { ...rect, text: safeText } };
+}
+
+function setContentEditableValue(el: HTMLElement, value: string): void {
+  el.focus({ preventScroll: true });
+  const selection = window.getSelection();
+  if (selection) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  let applied = false;
+  try {
+    applied = document.execCommand("insertText", false, value);
+  } catch {
+    applied = false;
+  }
+  if (!applied) {
+    el.dispatchEvent(
+      new InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "insertText",
+        data: value,
+      }),
+    );
+    el.textContent = value;
+    el.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: value,
+      }),
+    );
+  }
+  el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 export async function runDomAction(action: AgentAction): Promise<ActionResult> {
@@ -133,9 +222,7 @@ export async function runDomAction(action: AgentAction): Promise<ActionResult> {
         };
       }
       if (el.isContentEditable) {
-        el.focus({ preventScroll: true });
-        el.textContent = value;
-        el.dispatchEvent(new Event("input", { bubbles: true }));
+        setContentEditableValue(el, value);
         return { ok: true, detail: "Updated editable text" };
       }
       return { ok: false, error: "Selected element is not a text input." };

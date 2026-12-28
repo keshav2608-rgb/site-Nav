@@ -1,6 +1,6 @@
 import { Eye, EyeSlash, SignOut, Trash } from "@phosphor-icons/react";
 import { useState } from "react";
-import type { ConnectionMode, ProviderConfig } from "../../shared/types.ts";
+import { type ConnectionMode, GEMINI_MODELS, type ProviderConfig } from "../../shared/types.ts";
 
 interface SettingsViewProps {
   config: ProviderConfig;
@@ -11,6 +11,12 @@ interface SettingsViewProps {
 
 export function SettingsView({ config, onSave, onSignOut, onShowAuth }: SettingsViewProps) {
   const [draft, setDraft] = useState<ProviderConfig>(config);
+  const [customModel, setCustomModel] = useState(
+    () =>
+      config.connectionMode === "gemini" &&
+      Boolean(config.model) &&
+      !GEMINI_MODELS.some((m) => m.id === config.model),
+  );
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -110,15 +116,59 @@ export function SettingsView({ config, onSave, onSignOut, onShowAuth }: Settings
               </label>
             )}
 
-            <label className="flex flex-col gap-1 text-xs font-medium">
-              Model name
-              <input
-                className="sn-input"
-                value={draft.model}
-                onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-                placeholder="gemini-2.5-flash"
-              />
-            </label>
+            <div className="flex flex-col gap-1 text-xs font-medium">
+              <label htmlFor="sn-model-input">Model name</label>
+              {draft.connectionMode === "gemini" ? (
+                <>
+                  <select
+                    id="sn-model-input"
+                    className="sn-select"
+                    value={
+                      customModel || !GEMINI_MODELS.some((m) => m.id === draft.model)
+                        ? "__custom__"
+                        : draft.model
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSaved(false);
+                      if (val === "__custom__") {
+                        setCustomModel(true);
+                      } else {
+                        setCustomModel(false);
+                        setDraft({ ...draft, model: val });
+                      }
+                    }}
+                  >
+                    {GEMINI_MODELS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom model ID...</option>
+                  </select>
+                  {(customModel || !GEMINI_MODELS.some((m) => m.id === draft.model)) && (
+                    <input
+                      className="sn-input mt-1"
+                      value={draft.model}
+                      onChange={(e) => {
+                        setSaved(false);
+                        setDraft({ ...draft, model: e.target.value });
+                      }}
+                      placeholder="gemini-3.5-flash-lite"
+                      aria-label="Custom Gemini model ID"
+                    />
+                  )}
+                </>
+              ) : (
+                <input
+                  id="sn-model-input"
+                  className="sn-input"
+                  value={draft.model}
+                  onChange={(e) => setDraft({ ...draft, model: e.target.value })}
+                  placeholder="gpt-4o-mini or local model name"
+                />
+              )}
+            </div>
 
             <label className="flex flex-col gap-1 text-xs font-medium">
               API key (stored only in local Chrome storage)

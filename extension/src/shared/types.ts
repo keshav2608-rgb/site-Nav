@@ -37,6 +37,17 @@ export interface ProviderConfig {
   theme: "light" | "dark";
 }
 
+export const GEMINI_MODELS = [
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (default, fast)" },
+  { id: "gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest (alias)" },
+  { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
+  { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
+  { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash" },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
+  { id: "gemini-flash-latest", label: "Gemini Flash Latest (alias)" },
+  { id: "gemini-pro-latest", label: "Gemini Pro Latest (stronger)" },
+] as const;
+
 export const DEFAULT_CONFIG: ProviderConfig = {
   connectionMode: "backend",
   backendUrl: "http://localhost:8000",
@@ -48,7 +59,7 @@ export const DEFAULT_CONFIG: ProviderConfig = {
   provider: "gemini",
   apiKey: "",
   hasApiKey: false,
-  model: "gemini-2.5-flash",
+  model: "gemini-3.5-flash-lite",
   baseUrl: "",
   maxSteps: 15,
   maxSeconds: 120,
@@ -123,10 +134,23 @@ export type ToolName =
   | "switch_tab"
   | "close_tab"
   | "extract_links"
-  | "capture_screenshot";
+  | "capture_screenshot"
+  | "fill_sheet_rows";
 
 export type SupportedKey =
-  "Enter" | "Escape" | "Tab" | "ArrowDown" | "ArrowUp" | "PageDown" | "PageUp";
+  | "Enter"
+  | "Escape"
+  | "Tab"
+  | "ArrowDown"
+  | "ArrowUp"
+  | "ArrowLeft"
+  | "ArrowRight"
+  | "Backspace"
+  | "Delete"
+  | "Home"
+  | "End"
+  | "PageDown"
+  | "PageUp";
 
 export interface AgentAction {
   name: ToolName;
@@ -138,6 +162,20 @@ export interface AgentAction {
   key?: SupportedKey;
   tabId?: number;
   label?: string;
+  startCell?: string;
+  rows?: string[][];
+}
+
+export interface ElementRectResult {
+  found: boolean;
+  x?: number;
+  y?: number;
+  error?: string;
+}
+
+export interface SheetTargetsResult {
+  nameBox: ElementRectResult;
+  formulaBar: ElementRectResult & { text?: string };
 }
 
 export interface Citation {
@@ -235,7 +273,10 @@ export type ContentRequest =
   | { type: "VERIFY_ELEMENT"; elementId: number }
   | { type: "RUN_ACTION"; action: AgentAction }
   | { type: "HIGHLIGHT"; elementId: number; label: string }
-  | { type: "CLEAR_HIGHLIGHT" };
+  | { type: "CLEAR_HIGHLIGHT" }
+  | { type: "GET_ELEMENT_RECT"; elementId: number }
+  | { type: "GET_SHEET_NAME_BOX_RECT" }
+  | { type: "GET_SHEET_TARGETS" };
 
 export type PanelRequest =
   | { type: "GET_STATE" }

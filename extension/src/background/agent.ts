@@ -32,6 +32,7 @@ export interface TabBridge {
   closeTab(tabId: number): Promise<void>;
   captureScreenshot(tabId: number): Promise<string | undefined>;
   waitForSettle(tabId: number, ms?: number): Promise<void>;
+  releaseTab?(tabId: number): Promise<void>;
 }
 
 const MAX_CONSECUTIVE_FAILURES = 3;
@@ -58,6 +59,8 @@ function stepLabel(action: AgentAction): string {
       return "Closing tab";
     case "capture_screenshot":
       return "Capturing visible view";
+    case "fill_sheet_rows":
+      return `Filling ${action.rows?.length || 0} rows from ${action.startCell || "A1"}`;
     default:
       return action.name.replace(/_/g, " ");
   }
@@ -200,6 +203,9 @@ export class CopilotAgent {
       if (this.activeBackendClient && this.activeSessionId) {
         void this.activeBackendClient.pauseSession(this.activeSessionId).catch(() => undefined);
       }
+      if (this.state.tabId !== null) {
+        void this.bridge.releaseTab?.(this.state.tabId).catch(() => undefined);
+      }
       this.emit();
     }
   }
@@ -236,6 +242,7 @@ export class CopilotAgent {
     }
     if (this.state.tabId !== null) {
       void this.bridge.clearHighlight(this.state.tabId).catch(() => undefined);
+      void this.bridge.releaseTab?.(this.state.tabId).catch(() => undefined);
     }
     this.state.pendingApproval = null;
     if (
@@ -749,6 +756,7 @@ export class CopilotAgent {
       this.activeBackendClient = null;
       if (this.state.tabId !== null) {
         void this.bridge.clearHighlight(this.state.tabId).catch(() => undefined);
+        void this.bridge.releaseTab?.(this.state.tabId).catch(() => undefined);
       }
       if (this.abortController === controller) {
         this.abortController = null;
