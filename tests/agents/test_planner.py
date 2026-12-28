@@ -90,3 +90,33 @@ async def test_configured(monkeypatch):
     provider.tokens = 81
     with pytest.raises(AgentError, match="budget"):
         await agent.decide({}, [])
+
+
+async def test_explicit_resume_form_uses_only_attributed_name():
+    goal = "Fill an application using my resume, without submitting"
+    context = {
+        "documents": [
+            {
+                "text": "Full name: Jamie Chen; Skills: Python",
+                "filename": "sample.txt",
+                "chunk_index": 0,
+            }
+        ]
+    }
+    agent = Agent(goal, context, "offline")
+    history = []
+    observation = {}
+    async with Browser([]) as browser:
+        for _ in range(2):
+            choice = await agent.decide(observation, history)
+            action = choice["action"]
+            observation = await browser.run(action)
+            history.append({"action": action, "observation": observation, "error": None})
+        assert await browser.page.get_by_label("Full name").input_value() == "Jamie Chen"
+        result = (await agent.decide(observation, history))["result"]
+        assert result["document_sources"] == [{"filename": "sample.txt", "chunk_index": 0}]
+        assert "Jamie Chen" not in str(result)
+        assert observation["url"] == "https://demo.test/apply"
+    context["documents"].append({"text": "Name: Morgan Jones;"})
+    with pytest.raises(AgentError, match="one clear"):
+        await Agent(goal, context, "offline").decide({}, [])

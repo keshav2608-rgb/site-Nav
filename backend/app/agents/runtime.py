@@ -104,6 +104,14 @@ class Agent:
                     {k: d[k] for k in ("document_id", "filename", "chunk_index", "page") if k in d}
                     for d in self.context.get("documents", [])
                 ]
+            if isinstance(self.provider, OfflineProvider) and self.provider.document:
+                result["document_sources"] = [
+                    {
+                        k: v
+                        for k, v in self.provider.document.items()
+                        if k in ("document_id", "filename", "chunk_index", "page")
+                    }
+                ]
             plan["steps"].append({"title": "Verify evidence", "status": "COMPLETED"})
         return {
             "plan": plan,

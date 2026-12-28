@@ -125,7 +125,7 @@ async def build(user_id: str, instruction: str, use_memory: bool) -> dict:
         ):
             lookup = instruction[:400]
             if re.search(r"(?i)profile|internship|resume|application", lookup):
-                lookup += " resume skills experience software"
+                lookup += " resume skills experience software full name"
             hits = await search(db, user_id, Search(query=lookup, k=4, document_id=None))
             context["documents"] = [h.model_dump() for h in hits]
     return context

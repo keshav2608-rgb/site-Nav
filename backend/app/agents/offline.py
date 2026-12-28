@@ -39,7 +39,27 @@ def query(instruction, context):
     return (term[:100].strip(". ") + " " + " ".join(skills(context))).strip()[:180]
 
 
+def application_name(instruction: str, context: dict) -> tuple[str, dict | None]:
+    """Read only an explicitly labelled name. Reject conflicting or ambiguous fields."""
+    if not re.search(r"\b(resume|résumé|cv|my profile)\b", instruction, re.I):
+        return "Alex Morgan", None
+    matches = {}
+    for source in context.get("documents", []):
+        for match in re.finditer(
+            r"\b(?:full )?name\s*:\s*([^;|,\n]{1,90}?)(?=[;|,\n]|$|\s+(?:skills|email|phone|experience|education)\s*:)",
+            source["text"],
+            re.I,
+        ):
+            name = match[1].strip()
+            if re.fullmatch(r"[^\W\d_]+(?:[ ’'-][^\W\d_]+){1,4}", name):
+                matches[name] = source
+    if len(matches) != 1:
+        raise AgentError("Use one clear Full name field in the resume, followed by a semicolon")
+    return next(iter(matches.items()))
+
+
 class OfflineProvider:
+    document: dict | None = None
     usage = {"tokens": 0, "cost": 0.0, "calls": 0, "latency_ms": 0}
 
     async def choose(self, instruction, context, observation, history, image):
@@ -86,7 +106,13 @@ class OfflineProvider:
             add("Search directory", "press_key", target="Search", value="Enter")
             add("Read second results page", "click_element", target="Next")
         if mode == "apply":
-            add("Fill sample profile", "type_text", target="Full name", value="Alex Morgan")
+            full_name, self.document = application_name(instruction, context)
+            add(
+                "Fill name from resume" if self.document else "Fill sample profile",
+                "type_text",
+                target="Full name",
+                value=full_name,
+            )
             if not re.search("do not submit|without submitting|don't submit", intent):
                 add(
                     "Request approval and submit demo", "click_element", target="Submit application"
