@@ -13,10 +13,10 @@ dev:
 migrate:
 	cd backend && uv run alembic upgrade head
 test:
-	cd backend && uv run pytest -c pyproject.toml tests ../tests
+	cd backend && uv run pytest -c pyproject.toml tests ../tests ../evals
 	cd frontend && npm test
 lint:
-	cd backend && uv run ruff check app tests && uv run ruff format --check app tests && uv run mypy --ignore-missing-imports --explicit-package-bases app
+	cd backend && uv run ruff check app tests ../tests ../evals ../scripts/verify_stack.py && uv run ruff format --check app tests ../tests ../evals ../scripts/verify_stack.py && uv run mypy --ignore-missing-imports --explicit-package-bases app
 	cd frontend && npm run lint && npm run typecheck
 eval:
 	cd backend && uv run python ../evals/run.py

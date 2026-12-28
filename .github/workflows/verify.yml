@@ -6,6 +6,8 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      COMPOSE_PROJECT_NAME: sitenav-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,30 +23,32 @@ jobs:
       - run: cd frontend && npx playwright install-deps chromium
       - run: make migrate lint test
       - run: make dev
+      - name: Verify runtime isolation and migration parity
+        run: python scripts/verify_stack.py
       - run: make e2e eval
       - run: cd frontend && npm audit --audit-level=high
       - run: cd backend && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/deps.txt && uvx pip-audit --disable-pip --no-deps -r /tmp/deps.txt
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: sitenav-worker:latest
+          image-ref: ${{ env.COMPOSE_PROJECT_NAME }}-worker:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: sitenav-browser:latest
+          image-ref: ${{ env.COMPOSE_PROJECT_NAME }}-browser:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: sitenav-api:latest
+          image-ref: ${{ env.COMPOSE_PROJECT_NAME }}-api:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: sitenav-web:latest
+          image-ref: ${{ env.COMPOSE_PROJECT_NAME }}-web:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
