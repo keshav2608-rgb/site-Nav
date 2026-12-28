@@ -23,26 +23,26 @@ jobs:
       - run: make dev
       - run: make e2e eval
       - run: cd frontend && npm audit --audit-level=high
-      - run: cd backend && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/deps.txt && uvx pip-audit -r /tmp/deps.txt
-      - uses: aquasecurity/trivy-action@0.33.1
+      - run: cd backend && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/deps.txt && uvx pip-audit --disable-pip --no-deps -r /tmp/deps.txt
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: sitenav-worker:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: sitenav-browser:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: sitenav-api:latest
           severity: CRITICAL,HIGH
           scanners: vuln
           exit-code: "1"
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: sitenav-web:latest
           severity: CRITICAL,HIGH
