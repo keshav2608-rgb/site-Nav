@@ -13,7 +13,7 @@ dev:
 migrate:
 	cd backend && uv run alembic upgrade head
 test:
-	cd backend && uv run pytest tests ../tests
+	cd backend && uv run pytest -c pyproject.toml tests ../tests
 	cd frontend && npm test
 lint:
 	cd backend && uv run ruff check app tests && uv run ruff format --check app tests
