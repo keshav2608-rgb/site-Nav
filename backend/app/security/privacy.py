@@ -4,7 +4,7 @@ import re
 from urllib.parse import unquote
 
 SECRET = re.compile(
-    r"(?i)(?:\b(?:password|passphrase|passwd|api[_ -]?key|secret|cookie|access[_ -]?token|session[_ -]?id|authorization|token|bearer)\b(?:\s*[:=]|\s+\S+)|\b(?:sk-|ghp_|AKIA)[\w-]{12,}|-----BEGIN .*PRIVATE KEY|\beyJ[\w-]+\.[\w-]+\.[\w-]+|://[^\s/:]+:[^\s/@]+@)"
+    r"(?i)(?:\b(?:password|passphrase|passwd|api[_ -]?key|secret|cookie|access[_ -]?token|session[_ -]?id|authorization|token|bearer)\b(?:\s*[:=]|\s+\S+)|\b(?:sk-|ghp_|AKIA|AIza|AQ\.)[\w-]{12,}|-----BEGIN .*PRIVATE KEY|\beyJ[\w-]+\.[\w-]+\.[\w-]+|://[^\s/:]+:[^\s/@]+@)"
 )
 
 

@@ -61,13 +61,26 @@ async def test_login_blocked():
         await Agent("login", {}, "offline").decide({"login_required": True}, [])
 
 
-async def test_configured(monkeypatch):
+@pytest.mark.parametrize("backend", ["openai", "gemini"])
+async def test_configured(monkeypatch, backend):
+    monkeypatch.setenv("MODEL_PROVIDER", backend)
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-google")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://model.example/v1")
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
     monkeypatch.setenv("MODEL_ALLOW_CONTEXT", "false")
     provider = ChatProvider()
 
     async def stub(self, url, **kw):
+        if backend == "gemini":
+            assert url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+            assert kw["headers"]["Authorization"] == "Bearer synthetic-google"
+            assert kw["json"]["model"] == "gemini-test"
+            assert kw["json"]["max_tokens"] == 1500
+        else:
+            assert url == "https://model.example/v1/chat/completions"
+            assert kw["headers"]["Authorization"] == "Bearer test"
         assert "personal_fixture" not in str(kw["json"])
         function = {
             "name": "next_step",

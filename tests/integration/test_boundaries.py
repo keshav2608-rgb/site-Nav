@@ -88,10 +88,10 @@ async def test_embedding_contract(monkeypatch):
         )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", mock)
-    assert await Embeddings().embed(["data"]) == [values]
+    assert await Embeddings(external=True).embed(["data"]) == [values]
     values.pop()
     with pytest.raises(ValueError):
-        await Embeddings().embed(["data"])
+        await Embeddings(external=True).embed(["data"])
 
 
 def test_s3_and_smtp_contracts(monkeypatch):

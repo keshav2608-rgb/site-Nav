@@ -11,7 +11,7 @@ from opentelemetry import trace
 from app.browser.engine import Browser
 from app.browser.tools import BrowserError
 from app.core.db import Session, utcnow
-from app.models import Task
+from app.models import Settings, Task
 from app.observability.telemetry import logger
 from app.security.policy import proposed
 from app.services.events import emit
@@ -67,7 +67,11 @@ async def run(lease, task, settings):
     from app.agents.runtime import Agent, verify
     from app.rag.context import build
 
-    context = await build(task.user_id, task.instruction, settings.use_memory)
+    use_context = settings.use_memory and (
+        settings.model == "offline"
+        or (settings.share_context and os.getenv("MODEL_ALLOW_CONTEXT") == "true")
+    )
+    context = await build(task.user_id, task.instruction, use_context)
     agent = Agent(task.instruction, context, settings.model)
     history = []
     fields = {}
@@ -87,6 +91,20 @@ async def run(lease, task, settings):
             await emit(db, t, "task.updated", {"status": t.status})
         for i in range(settings.max_steps + 1):
             await lease.ready()
+            if settings.model == "configured":
+                # Never expand an active task's permissions. Stop on revocation because
+                # earlier observations and actions may also contain personal references.
+                async with Session() as db:
+                    current = await db.get(Settings, task.user_id)
+                if (
+                    not current
+                    or current.model != settings.model
+                    or (use_context and not (current.use_memory and current.share_context))
+                    or (settings.share_frames and not current.share_frames)
+                ):
+                    raise Failure("Model permissions changed. Start a new task.")
+                if not (settings.share_frames and current.stream):
+                    frame = None
             decision = await agent.decide(observation, history, frame)
             async with lease.locked() as (db, t):
                 t.plan = decision["plan"]

@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import Session
-from app.models import Task
+from app.models import Settings, Task
 from app.rag.embeddings import SECRET, Embeddings
 from app.rag.models import Chunk, Document, Memory
 
@@ -44,7 +44,10 @@ class Hit(BaseModel):
 
 
 async def search(db: AsyncSession, user_id: str, s: Search) -> list[Hit]:
-    provider = Embeddings()
+    external = await db.scalar(
+        select(Settings.external_embeddings).where(Settings.user_id == user_id)
+    )
+    provider = Embeddings(external=external is True)
     where = [Document.user_id == user_id, Document.status == "READY"]
     if s.document_id:
         where.append(Document.id == s.document_id)

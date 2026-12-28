@@ -38,8 +38,8 @@ def local(text: str) -> list[float]:
 
 
 class Embeddings:
-    def __init__(self):
-        self.endpoint = os.getenv("EMBEDDING_BASE_URL", "").rstrip("/")
+    def __init__(self, *, external: bool = False):
+        self.endpoint = os.getenv("EMBEDDING_BASE_URL", "").rstrip("/") if external else ""
         self.model = os.getenv("EMBEDDING_MODEL", "")
         self.version = f"external:{self.model}:384" if self.endpoint else "local-concepts-v1:384"
 

@@ -39,6 +39,9 @@ class Settings(Base):
     max_seconds: Mapped[int] = mapped_column(default=300)
     allowed_domains: Mapped[list[str]] = mapped_column(JSON, default=list)
     use_memory: Mapped[bool] = mapped_column(default=True)
+    share_context: Mapped[bool] = mapped_column(default=False, server_default="false")
+    share_frames: Mapped[bool] = mapped_column(default=False, server_default="false")
+    external_embeddings: Mapped[bool] = mapped_column(default=False, server_default="false")
     stream: Mapped[bool] = mapped_column(default=True)
 
 

@@ -73,9 +73,20 @@ def safe_data(value, limit):
 class ChatProvider:
     def __init__(self):
         self.usage = {"tokens": 0, "cost": 0.0, "calls": 0, "latency_ms": 0}
-        self.endpoint = (os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
-        self.key = os.getenv("OPENAI_API_KEY")
-        self.model = os.getenv("OPENAI_MODEL")
+        self.provider = os.getenv("MODEL_PROVIDER", "openai")
+        if self.provider == "gemini":
+            # Never route a Google credential to a custom OpenAI-compatible host.
+            self.endpoint = "https://generativelanguage.googleapis.com/v1beta/openai"
+            self.key = os.getenv("GEMINI_API_KEY")
+            self.model = os.getenv("GEMINI_MODEL")
+        elif self.provider == "openai":
+            self.endpoint = (os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip(
+                "/"
+            )
+            self.key = os.getenv("OPENAI_API_KEY")
+            self.model = os.getenv("OPENAI_MODEL")
+        else:
+            raise AgentError("Unknown model provider")
         endpoint = urlsplit(self.endpoint)
         if (
             not self.key
@@ -140,7 +151,7 @@ class ChatProvider:
                 }
             ],
             "tool_choice": {"type": "function", "function": {"name": "next_step"}},
-            "max_completion_tokens": 1500,
+            ("max_tokens" if self.provider == "gemini" else "max_completion_tokens"): 1500,
         }
         estimate = (
             len(json.dumps({**body, "messages": body["messages"][:1]}, ensure_ascii=False).encode())

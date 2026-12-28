@@ -42,7 +42,16 @@ def test_untrusted_tools_cannot_supply_authority(extra):
         Action.model_validate({"name": "click_element", "target": "Submit", extra: "yes"})
 
 
-@pytest.mark.parametrize("marker", ["password: synthetic", "api_key=synthetic", "Bearer synthetic"])
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "password: synthetic",
+        "api_key=synthetic",
+        "Bearer synthetic",
+        "AQ." + "x" * 35,
+        "AIza" + "y" * 35,
+    ],
+)
 def test_secret_markers_block_storage_and_forwarding(marker):
     with pytest.raises(ValueError):
         clean(marker)

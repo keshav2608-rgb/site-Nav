@@ -75,6 +75,9 @@ class Preferences(Output):
     max_seconds: int = Field(default=300, ge=5, le=1800)
     allowed_domains: list[Domain] = Field(default_factory=list, max_length=25)
     use_memory: bool = True
+    share_context: bool = False
+    share_frames: bool = False
+    external_embeddings: bool = False
     stream: bool = True
 
     @field_validator("allowed_domains")

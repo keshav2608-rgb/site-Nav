@@ -51,7 +51,10 @@ def test_parsers(monkeypatch):
 async def test_sources_and_memory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("S3_ENDPOINT", "")
-    monkeypatch.setenv("EMBEDDING_BASE_URL", "")
+    # Server configuration alone must never enable external processing.
+    monkeypatch.setenv("EMBEDDING_BASE_URL", "https://model.example")
+    monkeypatch.setenv("EMBEDDING_MODEL", "synthetic")
+    monkeypatch.setenv("EMBEDDING_API_KEY", "synthetic")
     ids = []
     async with app.router.lifespan_context(app):
         queue = AsyncMock()
@@ -112,6 +115,28 @@ async def test_sources_and_memory(tmp_path, monkeypatch):
                 assert context["memories"][0]["content"] == "Remote"
                 assert context["documents"][0]["document_id"] == key
                 assert not (await build(ids[0], "Find internships", False))["documents"]
+                assert (await a.get("settings")).json()["external_embeddings"] is False
+                consent = dict(external_embeddings=True, share_context=True, share_frames=True)
+                saved = (await a.patch("settings", json=consent)).json()
+                other = (await b.get("settings")).json()
+                assert all(saved[k] and not other[k] for k in consent)
+                from app.rag.embeddings import Embeddings, local
+
+                sent = []
+
+                async def observed(self, texts):
+                    if self.endpoint:
+                        sent.extend(texts)
+                    return [local(t) for t in texts]
+
+                monkeypatch.setattr(Embeddings, "embed", observed)
+                assert (await a.post(path + "/reprocess")).status_code == 202
+                await process_document({}, key)
+                await b.post("documents/search", json={"query": "private"})
+                await a.post("documents/search", json={"query": "Python"})
+                await a.patch("settings", json={"external_embeddings": False})
+                await a.post("documents/search", json={"query": "after revocation"})
+                assert sent == ["Resume Python programming experience", "Python"]
                 assert (await a.delete(path)).status_code == 204
                 assert (await a.delete(ref)).status_code == 204
                 assert not (tmp_path / ".local" / "documents" / key).exists()

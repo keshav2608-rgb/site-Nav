@@ -23,6 +23,9 @@ export type Settings = {
   max_seconds: number;
   allowed_domains: string[];
   use_memory: boolean;
+  share_context: boolean;
+  share_frames: boolean;
+  external_embeddings: boolean;
   stream: boolean;
 };
 export const states =

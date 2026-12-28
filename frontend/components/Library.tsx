@@ -279,6 +279,9 @@ export function Preferences({ settings: s }: { settings: Settings }) {
                 .split(/[,\s]+/)
                 .filter(Boolean),
               use_memory: f.has("memory"),
+              share_context: f.has("share_context"),
+              share_frames: f.has("share_frames"),
+              external_embeddings: f.has("external_embeddings"),
               stream: f.has("stream"),
             },
           });
@@ -293,8 +296,8 @@ export function Preferences({ settings: s }: { settings: Settings }) {
           </select>
         </label>
         <p className="muted">
-          A configured provider may receive task text, retrieved context and browser observations.
-          Credentials stay on the server.
+          Selecting the configured model sends task text, page observations and action history to
+          the configured provider. Credentials stay on the server.
         </p>
         <div className="grid grid-cols-2 gap-4">
           <label>
@@ -340,6 +343,32 @@ export function Preferences({ settings: s }: { settings: Settings }) {
           <input type="checkbox" defaultChecked={s.stream} name="stream" />
           Capture periodic screenshots. Turning this off clears stored frames.
         </label>
+        <h2>Optional data sharing</h2>
+        <p className="muted">
+          These permissions also require server support. Leave them off to keep personal references,
+          screenshots and indexing local. Stop active tasks before changing permissions.
+        </p>
+        <label>
+          <input type="checkbox" defaultChecked={s.share_context} name="share_context" />
+          Share retrieved documents, memory and prior tasks with the configured model
+        </label>
+        <label>
+          <input type="checkbox" defaultChecked={s.share_frames} name="share_frames" />
+          Share browser screenshots with the configured model
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            defaultChecked={s.external_embeddings}
+            name="external_embeddings"
+          />
+          Send document text and search queries, including task text, to the embedding provider even
+          in offline planner mode
+        </label>
+        <p className="muted">
+          Reprocess documents after switching embedding providers to restore vector search. Changes
+          cannot recall data already sent.
+        </p>
         <Problem error={edit.error} />
         <div className="row">
           <button type="submit" className="primary" disabled={edit.isPending}>
