@@ -1,0 +1,40 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.15"
+      - run: make setup
+      - run: cd frontend && npx playwright install-deps chromium
+      - run: make migrate lint test
+      - run: make dev
+      - run: make e2e eval
+      - run: cd frontend && npm audit --audit-level=high
+      - run: cd backend && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/deps.txt && uvx pip-audit -r /tmp/deps.txt
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: sitenav-worker:latest
+          severity: CRITICAL,HIGH
+          scanners: vuln
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: sitenav-web:latest
+          severity: CRITICAL,HIGH
+          scanners: vuln
+          exit-code: "1"
+      - if: always()
+        run: docker compose down

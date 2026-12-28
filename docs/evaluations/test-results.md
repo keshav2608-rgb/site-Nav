@@ -1,1 +1,1 @@
-Foundation pending.
+Phase 0 local Windows with WSL Docker dependencies. Backend pytest 1, frontend node tests 2, Playwright connectivity 1 passed. alembic check clean. Chromium 161 launched. Frontend build and typecheck passed per F0.

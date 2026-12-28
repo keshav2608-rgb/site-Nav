@@ -1,0 +1,6 @@
+@import "tailwindcss";
+body {
+  font-family: "Geist Variable", system-ui, sans-serif;
+  color: #152420;
+  background: #f5f8f7;
+}
