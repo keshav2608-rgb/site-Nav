@@ -11,6 +11,6 @@ CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--no-access-lo
 FROM api AS worker
 USER root
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp
-RUN playwright install --with-deps chromium --only-shell && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && playwright install --with-deps chromium --only-shell && rm -rf /var/lib/apt/lists/*
 USER controller
 CMD ["arq","app.workers.main.WorkerSettings"]
