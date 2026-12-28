@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response
@@ -20,13 +20,33 @@ def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def issue(session: AsyncSession, response: Response, user: User) -> None:
+def bearer_token(request: Request) -> str | None:
+    header = request.headers.get("authorization")
+    if not header:
+        return None
+    scheme, sep, token = header.partition(" ")
+    if not sep or scheme.lower() != "bearer":
+        return None
+    cleaned = token.strip()
+    if not cleaned or any(ch.isspace() for ch in cleaned):
+        return None
+    return cleaned
+
+
+def issue_token(session: AsyncSession, user: User) -> tuple[str, datetime]:
     token = secrets.token_urlsafe(32)
-    session.add(Login(user_id=user.id, digest=digest(token), expires_at=utcnow() + TTL))
+    expires_at = utcnow() + TTL
+    session.add(Login(user_id=user.id, digest=digest(token), expires_at=expires_at))
+    return token, expires_at
+
+
+def issue(session: AsyncSession, response: Response, user: User) -> None:
+    token, _ = issue_token(session, user)
     response.set_cookie(
         COOKIE,
         token,
         max_age=int(TTL.total_seconds()),
+        path="/",
         httponly=True,
         secure=config.cookie_secure,
         samesite="strict",
@@ -42,7 +62,8 @@ async def identify(session: AsyncSession, token: str | None) -> User | None:
 
 
 async def current_user(request: Request, db: DB) -> User:
-    user = await identify(db, request.cookies.get(COOKIE))
+    token = request.cookies.get(COOKIE) or bearer_token(request)
+    user = await identify(db, token)
     if user is None:
         raise HTTPException(401, "Authentication required")
     return user

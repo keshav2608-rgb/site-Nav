@@ -1,0 +1,255 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --base: #f6f8fb;
+  --line: #e0e5ed;
+  --ink: #15213a;
+  --dim: #59677d;
+  --blue: #234fd3;
+  --primary: #254edc;
+  --primary-hover: #1741be;
+  --wash: #eaf0ff;
+  --green: #057456;
+  --green-wash: #e6f5ef;
+  --red: #b12b47;
+  --red-wash: #fcebef;
+  --amber: #945200;
+  --amber-wash: #fff4e2;
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r-md: 12px;
+  --r-lg: 16px;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #151c2b;
+  --base: #0e1421;
+  --line: #2b374a;
+  --ink: #f4f6ff;
+  --dim: #aebed5;
+  --blue: #9db7ff;
+  --primary: #3b6cf5;
+  --primary-hover: #2d5be0;
+  --wash: #223560;
+  --green: #7de6b8;
+  --green-wash: #113026;
+  --red: #ff9fa9;
+  --red-wash: #381822;
+  --amber: #ffd27a;
+  --amber-wash: #382810;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    13.5px / 1.5 "Geist Variable",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-wrap: anywhere;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sn-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  min-width: 0;
+}
+
+@layer components {
+  .sn-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: var(--r-sm);
+    padding: 6px 10px;
+    font-size: 12.5px;
+    font-weight: 540;
+    cursor: pointer;
+    white-space: nowrap;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid transparent;
+  }
+
+  @media (hover: hover) {
+    .sn-btn:hover:not(:disabled) {
+      background: var(--wash);
+      color: var(--blue);
+    }
+  }
+
+  .sn-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .sn-btn-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .sn-btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: transparent;
+  }
+
+  @media (hover: hover) {
+    .sn-btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      color: #ffffff;
+    }
+  }
+
+  .sn-btn-outline {
+    border-color: var(--line);
+    background: var(--bg);
+  }
+
+  .sn-btn-danger {
+    color: var(--red);
+    background: var(--red-wash);
+    border-color: transparent;
+  }
+
+  @media (hover: hover) {
+    .sn-btn-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--red) 16%, transparent);
+      color: var(--red);
+    }
+  }
+
+  .sn-btn-active {
+    background: var(--wash);
+    color: var(--blue);
+    font-weight: 600;
+  }
+
+  .sn-input,
+  .sn-textarea,
+  .sn-select {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    background: var(--bg);
+  }
+
+  .sn-input::placeholder,
+  .sn-textarea::placeholder {
+    color: var(--dim);
+    opacity: 1;
+  }
+
+  .sn-textarea {
+    resize: vertical;
+    min-height: 76px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .sn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: var(--r-xs);
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .sn-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .sn-alert {
+    border-radius: var(--r-sm);
+    padding: 9px 11px;
+    font-size: 12.5px;
+    background: var(--red-wash);
+    color: var(--red);
+  }
+
+  .sn-note {
+    border-radius: var(--r-sm);
+    padding: 9px 11px;
+    font-size: 12px;
+    background: var(--amber-wash);
+    color: var(--amber);
+  }
+
+  .sn-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .sn-msg-enter {
+    animation: sn-rise 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes sn-rise {
+  from {
+    opacity: 0.92;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sn-spin {
+  animation: sn-spin 900ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-btn,
+  .sn-msg-enter,
+  .sn-spin {
+    transition: none;
+    animation: none;
+  }
+}

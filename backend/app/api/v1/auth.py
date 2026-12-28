@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.auth import COOKIE, DB, Owner, digest, issue
+from app.core.auth import COOKIE, DB, Owner, bearer_token, digest, issue, issue_token
 from app.core.config import config
 from app.core.db import utcnow
 from app.models import Audit, Login, PasswordReset, Settings, User
@@ -41,6 +41,12 @@ class PublicUser(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     email: str
+
+
+class ExtensionTokenView(BaseModel):
+    token: str
+    expires_at: datetime
+    user: PublicUser
 
 
 class SessionInfo(BaseModel):
@@ -90,6 +96,34 @@ async def login(data: Credentials, response: Response, db: DB) -> PublicUser:
     return PublicUser.model_validate(user)
 
 
+@router.post("/extension/login")
+async def extension_login(data: Credentials, response: Response, db: DB) -> ExtensionTokenView:
+    user = await db.scalar(select(User).where(User.email == data.email).with_for_update())
+    try:
+        await asyncio.to_thread(hasher.verify, user.password_hash if user else dummy, data.password)
+    except VerifyMismatchError:
+        raise HTTPException(401, "Invalid credentials") from None
+    if user is None:
+        raise HTTPException(401, "Invalid credentials")
+    token, expires_at = issue_token(db, user)
+    db.add(Audit(user_id=user.id, operation="extension.login"))
+    await db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return ExtensionTokenView(
+        token=token, expires_at=expires_at, user=PublicUser.model_validate(user)
+    )
+
+
+@router.post("/extension/logout", status_code=204)
+async def extension_logout(request: Request, user: Owner, db: DB) -> None:
+    token = bearer_token(request)
+    if not token:
+        raise HTTPException(401, "Bearer token required")
+    await db.execute(delete(Login).where(Login.user_id == user.id, Login.digest == digest(token)))
+    db.add(Audit(user_id=user.id, operation="extension.logout"))
+    await db.commit()
+
+
 @router.get("/me")
 async def me(user: Owner) -> PublicUser:
     return PublicUser.model_validate(user)
@@ -104,7 +138,9 @@ async def logout(request: Request, response: Response, user: Owner, db: DB) -> N
     )
     db.add(Audit(user_id=user.id, operation="logout"))
     await db.commit()
-    response.delete_cookie(COOKIE, secure=config.cookie_secure, samesite="strict", httponly=True)
+    response.delete_cookie(
+        COOKIE, path="/", secure=config.cookie_secure, samesite="strict", httponly=True
+    )
 
 
 @router.post("/refresh")
