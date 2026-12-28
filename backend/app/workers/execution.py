@@ -12,20 +12,12 @@ from app.core.db import utcnow
 from app.observability.telemetry import logger
 from app.security.policy import proposed
 from app.services.events import emit
+from app.workers.frames import streaming
 from app.workers.lease import Denied, Lease, Stopped
 
 
 class Failure(Exception):
     pass
-
-
-async def record_frame(lease, browser):
-    frame = await browser.screenshot()
-    async with lease.locked() as (db, t):
-        if t.status == "RUNNING":
-            t.screenshot = frame
-            await emit(db, t, "browser.screenshot", {"available": bool(frame)})
-    return frame
 
 
 async def dispatch(lease, browser, action, observation, fields, index):
@@ -79,7 +71,10 @@ async def run(lease, task, settings):
     observation = {}
     frame = None
     failures = 0
-    async with Browser(settings.allowed_domains) as browser:
+    async with (
+        Browser(settings.allowed_domains) as browser,
+        streaming(lease, browser, settings.stream) as frames,
+    ):
         async with lease.locked() as (db, t):
             if t.status != "PLANNING":
                 raise Stopped
@@ -121,7 +116,7 @@ async def run(lease, task, settings):
                     raise Failure("Recovery budget exhausted")
                 await asyncio.sleep(0.25 * 2**failures)
             if settings.stream:
-                frame = await record_frame(lease, browser)
+                frame = await frames.capture()
             await asyncio.sleep(min(3, max(0.1, float(os.getenv("STEP_SECONDS", "0.65")))))
 
 

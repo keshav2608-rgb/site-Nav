@@ -84,24 +84,27 @@ class Lease:
             await asyncio.sleep(0.25)
 
     async def authorize(self, proposal, destination):
-        async with self.locked() as (db, t):
-            if t.status != "RUNNING":
-                raise Stopped
-            approval = Approval(
-                user_id=t.user_id,
-                task_id=t.id,
-                action=proposal,
-                destination=destination,
-                expires_at=utcnow() + timedelta(seconds=120),
-            )
-            db.add(approval)
-            transition(t, "WAITING_FOR_APPROVAL")
-            await emit(
-                db,
-                t,
-                "approval.requested",
-                {"status": t.status, "message": "Review the proposed action"},
-            )
+        while True:
+            await self.ready()
+            async with self.locked() as (db, t):
+                if t.status != "RUNNING":
+                    continue
+                approval = Approval(
+                    user_id=t.user_id,
+                    task_id=t.id,
+                    action=proposal,
+                    destination=destination,
+                    expires_at=utcnow() + timedelta(seconds=120),
+                )
+                db.add(approval)
+                transition(t, "WAITING_FOR_APPROVAL")
+                await emit(
+                    db,
+                    t,
+                    "approval.requested",
+                    {"status": t.status, "message": "Review the proposed action"},
+                )
+                break
         while True:
             await asyncio.sleep(0.3)
             async with Session() as db:

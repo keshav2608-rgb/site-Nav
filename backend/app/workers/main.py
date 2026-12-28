@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from app.core.config import config
 from app.core.db import Session, utcnow
 from app.models import Approval, Task
+from app.rag.ingestion import process_document
 from app.services.events import emit
 from app.services.lifecycle import TERMINAL, transition
 from app.workers.execution import execute_task
@@ -61,7 +62,7 @@ async def reconcile(ctx):
 
 
 class WorkerSettings:
-    functions = [execute_task]
+    functions = [execute_task, process_document]
     redis_settings = RedisSettings.from_dsn(str(config.redis_url))
     handle_signals = os.name != "nt"
     max_jobs = int(os.getenv("WORKER_CONCURRENCY", "3"))

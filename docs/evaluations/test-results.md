@@ -1,2 +1,3 @@
 Phase 0 local Windows with WSL Docker dependencies. Backend pytest 1, frontend node tests 2, Playwright connectivity 1 passed. alembic check clean. Chromium 161 launched. Frontend build and typecheck passed per F0.
 Phase 1 real local queue via API and ARQ worker on Windows returned five fixture sources, 38 events, JPEG HTTP 200. Phase 2 browser and planner suites 26 passed. Worker DB integration 4 passed incl missed field recovery and approved/denied submissions. Ruff clean for these paths and mypy passed on workers and security.
+Phase 3 live upload READY via ARQ. Hybrid lookup returned matching text. Profile search returned Python, Redis and Docker with filename/chunk attribution. DELETE 204 and empty subsequent search. API tests 13 passed.
