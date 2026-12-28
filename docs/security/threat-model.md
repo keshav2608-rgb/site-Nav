@@ -1,0 +1,2 @@
+# Security boundaries
+Untrusted users, uploads, webpages and model tools. Require owner checks on every resource and socket. Restrict external destinations, check DNS and redirects, disallow raw script, private hosts, credential fields and downloads. Default offline fixtures use intercepted https://demo.test requests. Bind approvals to exact action and destination. Keep secrets server-side. Network isolation and worker sandbox verification are release gates.

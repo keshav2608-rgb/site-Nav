@@ -1,0 +1,2 @@
+# Task events
+Owner session validated on connect and during polling. Replay after exclusive sequence, heartbeat {"type":"ping"}. Durable event {id,type,version:1,task_id,sequence,timestamp,payload} per task, increasing integer sequence. Names per specification §12.4. payload.message optional string, payload.status optional task state. browser.screenshot invalidates latest JPEG, no image in log. Clients refetch detail on changes.
