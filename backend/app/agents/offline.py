@@ -1,4 +1,4 @@
-"""Deterministic planner for the intercepted fixture. No live search claims."""
+"""Deterministic fixture workflows and owner-specified, read-only HTTPS sources."""
 
 import re
 from urllib.parse import urlsplit
@@ -7,6 +7,8 @@ from app.agents.providers import AgentError, Choice, Evidence
 from app.browser.tools import Action
 
 HOME = "https://demo.test/"
+MAX_SOURCES = 5
+LINK = re.compile(r"""\b[a-z][\w+.-]*://[^\s<>"']*""", re.I)
 SKILLS = (
     "Python",
     "FastAPI",
@@ -58,6 +60,62 @@ def application_name(instruction: str, context: dict) -> tuple[str, dict | None]
     return next(iter(matches.items()))
 
 
+def read_sources(instruction: str, history: list[dict]) -> Choice | None:
+    """Only the original instruction can supply destinations. Never retry a failed read."""
+    links = LINK.findall(instruction)
+    if not links:
+        return None
+    if re.search(
+        r"\b(apply|submit|fill|upload|post|send|delete|publish|purchase|buy|pay|"
+        r"transfer|change|update|click|login|log in|sign in|register|order|book)\b",
+        LINK.sub(" ", instruction),
+        re.I,
+    ):
+        raise AgentError("Explicit URLs support page reading only")
+    urls: list[str] = []
+    for raw in links:
+        try:
+            parsed = urlsplit(raw.rstrip(".,"))
+        except ValueError:
+            raise AgentError("Invalid source URL") from None
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.netloc.lower() != parsed.hostname
+            or raw.count("://") != 1
+            or len(raw) > 2048
+        ):
+            raise AgentError("Provide separate public HTTPS URLs without credentials or ports")
+        url = parsed._replace(netloc=parsed.hostname, path=parsed.path or "/").geturl()
+        if url not in urls:
+            urls.append(url)
+    if len(urls) > MAX_SOURCES:
+        raise AgentError(f"Provide at most {MAX_SOURCES} distinct HTTPS pages")
+    if len(history) > len(urls):
+        raise AgentError("Unexpected page history")
+    evidence = []
+    for url, item in zip(urls, history):
+        page = item.get("observation") or {}
+        excerpt = page.get("text", "").strip()[:1800]
+        if (
+            item.get("error")
+            or item.get("action") != {"name": "open_url", "url": url}
+            or page.get("url") != url
+            or page.get("login_required")
+            or len(excerpt) < 2
+        ):
+            raise AgentError("Could not verify all requested pages")
+        evidence.append(Evidence(url=url, excerpt=excerpt))
+    if len(evidence) == len(urls):
+        return Choice(remaining=[], evidence=evidence)
+    pending = urls[len(evidence) :]
+    return Choice(
+        remaining=[f"Read source {i + 1}" for i in range(len(evidence), len(urls))]
+        + ["Verify all sources"],
+        action=Action.model_validate({"name": "open_url", "url": pending[0]}),
+    )
+
+
 class OfflineProvider:
     document: dict | None = None
     usage = {"tokens": 0, "cost": 0.0, "calls": 0, "latency_ms": 0}
@@ -69,30 +127,28 @@ class OfflineProvider:
         def add(label, name, **args):
             steps.append((label, Action(name=name, **args)))
 
-        link = re.search(r"https://[^\s<>]+", instruction)
+        reading = read_sources(instruction, history)
+        if reading:
+            return reading
         mode = "search"
-        if link:
-            mode = "read"
-            url = link[0].rstrip(".,")
-        else:
-            if "injection" in intent:
-                mode = "injection"
-            elif "login" in intent or "sign in" in intent:
-                mode = "login"
-            elif "popup" in intent:
-                mode = "popup"
-            elif "delay" in intent:
-                mode = "delayed"
-            elif re.search(r"\b(apply|application|submit|fill)\b", intent):
-                mode = "apply"
-            elif "laptop" in intent or "product" in intent:
-                mode = "products"
-            elif not re.search(r"search|research|intern|job|role|repeat|missing|career", intent):
-                raise AgentError(
-                    "Offline tasks support internship search, laptop comparison, application and HTTPS page reading"
-                )
-            url = HOME + ("" if mode == "search" else mode)
-        add("Open " + ("requested page" if link else "offline " + mode), "open_url", url=url)
+        if "injection" in intent:
+            mode = "injection"
+        elif "login" in intent or "sign in" in intent:
+            mode = "login"
+        elif "popup" in intent:
+            mode = "popup"
+        elif "delay" in intent:
+            mode = "delayed"
+        elif re.search(r"\b(apply|application|submit|fill)\b", intent):
+            mode = "apply"
+        elif "laptop" in intent or "product" in intent:
+            mode = "products"
+        elif not re.search(r"search|research|intern|job|role|repeat|missing|career", intent):
+            raise AgentError(
+                "Offline tasks support internship search, laptop comparison, application and HTTPS page reading"
+            )
+        url = HOME + ("" if mode == "search" else mode)
+        add("Open offline " + mode, "open_url", url=url)
         failed = any(h.get("error") for h in history)
         good = [h for h in history if not h.get("error")]
         if mode == "search":

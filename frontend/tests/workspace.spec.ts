@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+﻿import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 test("account, retrieval, task viewer, controls and approval", async ({ page }) => {
@@ -31,6 +31,17 @@ test("account, retrieval, task viewer, controls and approval", async ({ page }) 
   await fill();
   await click("Sign in");
   await click("Settings");
+  const references = page.getByLabel("Share retrieved documents", { exact: false });
+  await expect(references).not.toBeChecked();
+  await expect(page.getByLabel("Share browser screenshots")).not.toBeChecked();
+  await expect(page.getByLabel("Send document text")).not.toBeChecked();
+  await references.check();
+  await click("Save settings");
+  await see("Settings saved");
+  await page.reload();
+  await click("Settings");
+  await expect(references).toBeChecked();
+  await references.uncheck();
   await click("Save settings");
   await see("Settings saved");
   await click("Memory");
@@ -55,8 +66,22 @@ test("account, retrieval, task viewer, controls and approval", async ({ page }) 
   await expect(page.locator(".source")).toHaveCount(5);
   await expect(page.locator(".workspace")).toContainText("profile.txt");
   await click("History");
+  let blockSocket = true;
+  await page.routeWebSocket("**/ws/tasks/**", (socket) => {
+    if (blockSocket) void socket.close();
+    else socket.connectToServer();
+  });
   await page.locator(".rows button").first().click();
   await see("Verified results");
+  const activity = page.getByRole("region", { name: "Execution timeline" });
+  const filter = page.getByLabel("Filter activity");
+  await filter.selectOption("step.");
+  await expect(activity).toContainText("Step 1");
+  await expect(activity).not.toContainText("tool started");
+  blockSocket = false;
+  await see("Connected");
+  await filter.selectOption("task.");
+  await expect(activity.getByText(/#1 task created/)).toHaveCount(1);
   await click("Repeat task");
   await click("Pause");
   await click("Resume");
@@ -74,6 +99,9 @@ test("account, retrieval, task viewer, controls and approval", async ({ page }) 
   await see("Approval required");
   await click("Deny");
   await see("failed");
+  await filter.selectOption("approval.");
+  await expect(activity).toContainText("approval resolved");
+  await expect(activity).toContainText("denied");
   await page.setViewportSize({ width: 390, height: 780 });
   await click("Menu");
   await click("Dashboard");

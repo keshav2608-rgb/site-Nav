@@ -11,25 +11,11 @@ import {
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { z } from "zod";
-import { origin } from "../lib/api";
+import { origin, request } from "../lib/api";
 import { date, ended, readable, type Task, useData, useWrite } from "../lib/data";
+import { describeEvent, readEvents, type TaskEvent } from "../lib/events";
 import { Loading, Problem, Status } from "./Common";
 
-const eventSchema = z.object({
-  id: z.string(),
-  sequence: z.number(),
-  type: z.string(),
-  timestamp: z.string(),
-  task_id: z.string(),
-  version: z.literal(1),
-  payload: z.object({
-    message: z.string().nullable().optional(),
-    status: z.string().optional(),
-    available: z.boolean().optional(),
-    duration_ms: z.number().optional(),
-  }),
-});
 type Approval = {
   id: string;
   status: string;
@@ -40,7 +26,7 @@ type Approval = {
 type BrowserState = { tabs: { title: string; url: string }[]; title: string; url: string };
 function useEvents(id: string) {
   const client = useQueryClient();
-  const [events, append] = useState<z.infer<typeof eventSchema>[]>([]);
+  const [events, append] = useState<TaskEvent[]>([]);
   const [connection, state] = useState("Connecting");
   useEffect(() => {
     let socket: WebSocket,
@@ -48,7 +34,46 @@ function useEvents(id: string) {
       after = 0,
       retry = 500,
       timer: number,
+      fallback: number | undefined,
       heartbeat: number;
+    const base = `/tasks/${id}`;
+    function refresh(suffix = "") {
+      client.invalidateQueries(
+        { queryKey: [base + suffix], exact: true },
+        { cancelRefetch: false },
+      );
+    }
+    function receive(items: unknown[]) {
+      if (closed) return;
+      const batch = readEvents(items, id, after);
+      const latest = batch.at(-1);
+      if (!latest) return;
+      after = latest.sequence;
+      append((old) => [...old, ...batch].slice(-1000));
+      if (batch.some((e) => /^(task|plan|usage|approval)\./.test(e.type))) refresh();
+      if (batch.some((e) => e.type === "browser.navigated" || e.type === "tool.completed"))
+        refresh("/browser");
+      if (batch.some((e) => e.type.startsWith("approval.") || e.type.startsWith("task.")))
+        refresh("/approvals");
+      if (batch.some((e) => e.type.startsWith("task.")))
+        client.invalidateQueries({ queryKey: ["/tasks?limit=100"] }, { cancelRefetch: false });
+    }
+    const connected = () => socket.readyState === WebSocket.OPEN;
+    async function replay() {
+      if (connected()) {
+        fallback = undefined;
+        return;
+      }
+      try {
+        const items = await request<unknown>(`${base}/events?after=${after}&limit=200`);
+        if (Array.isArray(items)) receive(items);
+      } catch {
+        // The disconnected indicator remains visible through transient HTTP failures.
+      } finally {
+        fallback = undefined;
+        if (!closed && !connected()) fallback = window.setTimeout(replay, 4000);
+      }
+    }
     const connect = () => {
       const url = new URL(`/ws/tasks/${id}?after=${after}`, origin || location.origin);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -58,30 +83,26 @@ function useEvents(id: string) {
         heartbeat = window.setTimeout(() => socket.close(), 35000);
       }
       socket.onopen = () => {
+        if (closed) return;
         pulse();
         retry = 500;
         state("Connected");
+        refresh();
       };
       socket.onmessage = (e) => {
         if (closed) return;
         pulse();
-        const item = eventSchema.safeParse(JSON.parse(e.data));
-        if (!item.success || item.data.task_id !== id || item.data.sequence <= after) return;
-        after = item.data.sequence;
-        append((old) => [...old.slice(-999), item.data]);
-        const base = `/tasks/${id}`;
-        for (const suffix of ["", "/browser", "/approvals"])
-          client.invalidateQueries(
-            { queryKey: [base + suffix], exact: true },
-            { cancelRefetch: false },
-          );
-        if (item.data.type.startsWith("task."))
-          client.invalidateQueries({ queryKey: ["/tasks?limit=100"] }, { cancelRefetch: false });
+        try {
+          receive([JSON.parse(e.data)]);
+        } catch {
+          socket.close();
+        }
       };
       socket.onclose = () => {
         clearTimeout(heartbeat);
         if (closed) return;
         state("Disconnected");
+        if (fallback === undefined) fallback = window.setTimeout(replay, 1000);
         timer = window.setTimeout(connect, retry);
         retry = Math.min(15000, retry * 2);
       };
@@ -90,11 +111,58 @@ function useEvents(id: string) {
     return () => {
       closed = true;
       clearTimeout(timer);
+      clearTimeout(fallback);
       clearTimeout(heartbeat);
       socket?.close();
     };
   }, [id, client]);
   return { connection, events };
+}
+function Timeline({ events, connection }: { events: TaskEvent[]; connection: string }) {
+  const [filter, select] = useState("");
+  const visible = events.filter((e) => e.type.startsWith(filter)).reverse();
+  return (
+    <>
+      <div className="row">
+        <h2>Activity</h2>
+        <select
+          className="max-w-40"
+          aria-label="Filter activity"
+          value={filter}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">All events</option>
+          <option value="task.">Task state</option>
+          <option value="plan.">Plan</option>
+          <option value="step.">Steps</option>
+          <option value="tool.">Tools</option>
+          <option value="browser.">Browser</option>
+          <option value="approval.">Approvals</option>
+          <option value="usage.">Usage</option>
+        </select>
+        <small aria-live="polite">{connection}</small>
+      </div>
+      {events.length === 1000 && <small>Showing the latest 1,000 events.</small>}
+      <section aria-label="Execution timeline" className="log">
+        {!visible.length && (
+          <small>{events.length ? "No matching events." : "Waiting for activity…"}</small>
+        )}
+        {visible.map((e) => (
+          <div key={e.id}>
+            <time dateTime={e.timestamp} title={date(e.timestamp)}>
+              {new Date(e.timestamp).toLocaleTimeString()}
+            </time>
+            <span>
+              <b>
+                #{e.sequence} {readable(e.type)}
+              </b>{" "}
+              <bdi>{describeEvent(e)}</bdi>
+            </span>
+          </div>
+        ))}
+      </section>
+    </>
+  );
 }
 function Frame({ path, seq }: { path: string; seq: number }) {
   const [image, show] = useState("");
@@ -159,7 +227,7 @@ export function Workspace({
       : connection !== "Connected"
         ? connection
         : t.status === "RUNNING"
-          ? !frame || now - Date.parse(frame.timestamp) > 6000
+          ? !frame?.payload.available || now - Date.parse(frame.timestamp) > 6000
             ? "Delayed"
             : "Live snapshots"
           : t.status === "PAUSED"
@@ -313,7 +381,12 @@ export function Workspace({
               Stop
             </button>
           )}
-          <button type="button" aria-label="Toggle expanded view" onClick={() => expand(!large)}>
+          <button
+            type="button"
+            aria-label="Toggle expanded view"
+            aria-pressed={large}
+            onClick={() => expand(!large)}
+          >
             {large ? <ArrowsIn /> : <ArrowsOut />}
           </button>
         </div>
@@ -347,24 +420,7 @@ export function Workspace({
           Periodic screenshots ·{" "}
           {frame ? new Date(frame.timestamp).toLocaleTimeString() : "No captures"}
         </small>
-        <div className="row">
-          <h2>Activity</h2>
-          <small>{connection}</small>
-        </div>
-        <div className="log">
-          {events
-            .slice()
-            .reverse()
-            .map((e) => (
-              <div key={e.id}>
-                <time>{new Date(e.timestamp).toLocaleTimeString()}</time>
-                <span>
-                  {readable(e.type)} {e.payload.message || e.payload.status}{" "}
-                  {e.payload.duration_ms !== undefined && `${e.payload.duration_ms} ms`}
-                </span>
-              </div>
-            ))}
-        </div>
+        <Timeline events={events} connection={connection} />
       </section>
     </div>
   );
