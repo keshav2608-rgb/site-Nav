@@ -8,14 +8,14 @@ from urllib.parse import urlsplit
 
 import httpx
 
-SECRET = re.compile(
-    r"(?i)(?:\b(?:password|passphrase|passwd|api[_ -]?key|secret|cookie|access[_ -]?token|session[_ -]?id|authorization|token|bearer)\b\s*(?:[:=]|is\b|\s+\S+)|\b(?:sk-|ghp_|AKIA)[\w-]{12,}|-----BEGIN .*PRIVATE KEY|\beyJ[\w-]+\.[\w-]+\.[\w-]+|://[^\s/:]+:[^\s/@]+@)"
-)
+from app.security.privacy import SECRET as SECRET
+
 GROUPS = (
     "internship internships intern interns placement traineeship",
     "profile resume cv skills experience qualifications",
-    "backend software developer developer development engineering engineer programming programmer coding",
+    "backend software developer development engineering engineer programming programmer coding",
     "python django fastapi",
+    "react frontend typescript javascript angular vue",
     "data analytics analysis",
     "postgresql postgres sql database",
     "remote distributed telecommute",

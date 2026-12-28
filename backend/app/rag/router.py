@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import DB, Owner
-from app.core.db import new_id
+from app.core.db import new_id, utcnow
 from app.models import Audit
 from app.rag.context import Hit, Search, clean, search
 from app.rag.embeddings import SECRET
@@ -146,7 +146,19 @@ async def document(document_id: str, user: Owner, db: DB) -> Doc:
 async def reprocess(document_id: str, request: Request, user: Owner, db: DB) -> Doc:
     doc = await owned(db, user.id, document_id, True)
     if doc.status in {"PROCESSING", "UPLOADED"}:
-        raise HTTPException(409, "Already processing")
+        # A stalled job may be explicitly retried after the 90s worker deadline.
+        last = await db.scalar(
+            select(Audit.created_at)
+            .where(
+                Audit.resource_id == doc.id,
+                Audit.user_id == user.id,
+                Audit.operation == "document.ingest",
+            )
+            .order_by(Audit.created_at.desc())
+            .limit(1)
+        )
+        if last and last > utcnow() - timedelta(minutes=5):
+            raise HTTPException(409, "Already processing")
     return await schedule(db, request, doc)
 
 

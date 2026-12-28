@@ -3,10 +3,14 @@
 from urllib.parse import urlsplit
 
 from app.browser.tools import Action
+from app.security.privacy import check_sensitive
 
 
 def proposed(raw: dict, current: str, fields: dict) -> dict | None:
     action = Action.model_validate(raw)
+    for value in raw.values():
+        if isinstance(value, str):
+            check_sensitive(value)
     destination = action.url or current
     parts = urlsplit(destination)
     if action.name in {

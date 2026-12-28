@@ -3,10 +3,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.security.privacy import check_sensitive
+
 
 class Instruction(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     instruction: str = Field(min_length=1, max_length=8000)
+
+    _safe = field_validator("instruction")(check_sensitive)
 
 
 class Output(BaseModel):

@@ -39,6 +39,11 @@ class Browser:
             pw = await self.stack.enter_async_context(async_playwright())
             self.browser = await pw.chromium.launch(
                 chromium_sandbox=sys.platform != "linux" or os.getenv("CHROMIUM_SANDBOX") == "1",
+                env={
+                    key: os.environ[key]
+                    for key in ("SystemRoot", "PATH", "TEMP", "TMP", "HOME", "LANG")
+                    if key in os.environ
+                },
                 args=["--host-resolver-rules=MAP * ~NOTFOUND", "--disable-background-networking"],
             )
             self.stack.push_async_callback(self.browser.close)

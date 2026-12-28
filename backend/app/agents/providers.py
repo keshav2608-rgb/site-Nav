@@ -4,7 +4,6 @@ import asyncio
 import base64
 import json
 import os
-import re
 import time
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -13,6 +12,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.browser.tools import REGISTRY, Action
+from app.security.privacy import check_sensitive
 
 
 class AgentError(RuntimeError):
@@ -62,13 +62,12 @@ Do not invent links, report success without confirmation, or reveal internal rea
 
 
 def safe_data(value, limit):
-    text = json.dumps(value, ensure_ascii=False)[:limit]
-    if re.search(
-        r"(?i)(bearer\s+\S+|sk-[\w-]{16,}|(?:password|api[_ -]?key|cookie|secret|token)\s*[=:])",
-        text,
-    ):
-        raise AgentError("Sensitive context blocked")
-    return text
+    text = json.dumps(value, ensure_ascii=False)
+    try:
+        check_sensitive(text)
+    except ValueError:
+        raise AgentError("Sensitive context blocked") from None
+    return text[:limit]
 
 
 class ChatProvider:

@@ -30,7 +30,7 @@ def respond(url: str) -> str:
             body += f'<a href="/search?{escape(urlencode({"q": term, "page": 2}))}">Next</a>'
     elif parts.path == "/apply":
         title = "Internship application"
-        body = """<form action="/submitted"><label>Full name <input required name="name"></label>
+        body = """<form action="/submitted"><label>Full name <input required></label>
         <button>Submit application</button></form>"""
     elif parts.path == "/submitted":
         title, body = "Application submitted", "Demo only. No application was sent."
