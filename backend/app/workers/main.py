@@ -1,5 +1,6 @@
 """ARQ scheduling, durable queue reconciliation and conservative crash handling."""
 
+import json
 import os
 from datetime import timedelta
 
@@ -10,10 +11,15 @@ from sqlalchemy import select, update
 from app.core.config import config
 from app.core.db import Session, utcnow
 from app.models import Approval, Task
+from app.observability.telemetry import configure, logger
 from app.rag.ingestion import process_document
 from app.services.events import emit
 from app.services.lifecycle import TERMINAL, transition
 from app.workers.execution import execute_task
+
+
+async def startup(ctx):
+    ctx["tracer"] = configure("sitenav-worker")
 
 
 async def reconcile(ctx):
@@ -26,12 +32,14 @@ async def reconcile(ctx):
                 .limit(100)
             )
         ).all()
-        stale = await db.scalars(
-            select(Task)
-            .where(Task.lease_until < now, Task.status.not_in(TERMINAL))
-            .limit(100)
-            .with_for_update(skip_locked=True)
-        )
+        stale = (
+            await db.scalars(
+                select(Task)
+                .where(Task.lease_until < now, Task.status.not_in(TERMINAL))
+                .limit(100)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
         for task in stale:
             cancelled = task.status == "CANCEL_REQUESTED"
             transition(task, "CANCELLED" if cancelled else "FAILED")
@@ -57,11 +65,21 @@ async def reconcile(ctx):
             )
             .values(screenshot=None, updated_at=Task.updated_at)
         )
+    logger.info(
+        json.dumps(
+            {
+                "event": "worker.heartbeat",
+                "queue_depth": await ctx["redis"].zcard("arq:queue"),
+                "expired_leases": len(stale),
+            }
+        )
+    )
     for task_id in pending:
         await ctx["redis"].enqueue_job("execute_task", task_id, _job_id=f"task:{task_id}")
 
 
 class WorkerSettings:
+    on_startup = startup
     functions = [execute_task, process_document]
     redis_settings = RedisSettings.from_dsn(str(config.redis_url))
     handle_signals = os.name != "nt"

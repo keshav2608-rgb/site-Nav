@@ -16,7 +16,7 @@ test:
 	cd backend && uv run pytest -c pyproject.toml tests ../tests
 	cd frontend && npm test
 lint:
-	cd backend && uv run ruff check app tests && uv run ruff format --check app tests
+	cd backend && uv run ruff check app tests && uv run ruff format --check app tests && uv run mypy --ignore-missing-imports --explicit-package-bases app
 	cd frontend && npm run lint && npm run typecheck
 eval:
 	cd backend && uv run python ../evals/run.py

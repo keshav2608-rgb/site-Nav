@@ -6,9 +6,12 @@ import os
 from contextlib import suppress
 from time import monotonic
 
+from opentelemetry import trace
+
 from app.browser.engine import Browser
 from app.browser.tools import BrowserError
-from app.core.db import utcnow
+from app.core.db import Session, utcnow
+from app.models import Task
 from app.observability.telemetry import logger
 from app.security.policy import proposed
 from app.services.events import emit
@@ -145,7 +148,11 @@ async def execute_task(ctx, task_id: str):
         task, settings = await lease.claim()
         try:
             async with asyncio.timeout(settings.max_seconds):
-                await supervise(lease, task, settings)
+                with ctx.get("tracer", trace.get_tracer(__name__)).start_as_current_span(
+                    "task.run", record_exception=False, set_status_on_exception=False
+                ) as span:
+                    span.set_attribute("task.id", task_id)
+                    await supervise(lease, task, settings)
         except TimeoutError:
             await lease.finish("TIMED_OUT", "Time budget exhausted")
         except Stopped:
@@ -160,6 +167,18 @@ async def execute_task(ctx, task_id: str):
                 "FAILED", "Execution stopped safely. Check provider and browser configuration."
             )
         finally:
-            logger.info(
-                json.dumps({"task_id": task_id, "duration_ms": round((monotonic() - start) * 1000)})
-            )
+            async with Session() as db:
+                saved = await db.get(Task, task_id)
+                if saved:
+                    logger.info(
+                        json.dumps(
+                            {
+                                "event": "task.end",
+                                "task_id": task_id,
+                                "duration_ms": round((monotonic() - start) * 1000),
+                                "status": saved.status,
+                                "tool_error": saved.checkpoint.get("error"),
+                                **saved.usage,
+                            }
+                        )
+                    )

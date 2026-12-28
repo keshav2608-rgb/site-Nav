@@ -32,6 +32,18 @@ jobs:
           exit-code: "1"
       - uses: aquasecurity/trivy-action@0.33.1
         with:
+          image-ref: sitenav-browser:latest
+          severity: CRITICAL,HIGH
+          scanners: vuln
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: sitenav-api:latest
+          severity: CRITICAL,HIGH
+          scanners: vuln
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
           image-ref: sitenav-web:latest
           severity: CRITICAL,HIGH
           scanners: vuln

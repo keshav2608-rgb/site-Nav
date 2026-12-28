@@ -20,4 +20,4 @@ FROM runtime AS browser
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw HOME=/tmp
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && playwright install --with-deps chromium --only-shell && rm -rf /var/lib/apt/lists/*
 USER controller
-CMD ["playwright","run-server","--host","0.0.0.0","--port","3001","--allowed-hosts","browser","--max-clients","8"]
+CMD ["playwright","run-server","--host","0.0.0.0","--port","3001","--allowed-hosts","browser:3001","--max-clients","8"]
