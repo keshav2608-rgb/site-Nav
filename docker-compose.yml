@@ -73,6 +73,25 @@ services:
       interval: 5s
       timeout: 4s
       retries: 15
+  browser:
+    build:
+      <<: *api
+      target: browser
+    networks: [render]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    shm_size: 512m
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    healthcheck:
+      test: ["CMD","python","-c","import socket; socket.create_connection(('127.0.0.1',3001),timeout=2).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
   worker:
     build:
       <<: *api
@@ -87,6 +106,7 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       S3_BUCKET: ${S3_BUCKET:-sitenav}
+      BROWSER_WS: ws://browser:3001/
       WORKER_CONCURRENCY: "${WORKER_CONCURRENCY:-3}"
       MAX_FAILURES: "${MAX_FAILURES:-3}"
       STEP_SECONDS: "${STEP_SECONDS:-0.65}"
@@ -104,8 +124,10 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
-    depends_on: *deps
-    networks: [private]
+    depends_on:
+      <<: *deps
+      browser: {condition: service_healthy}
+    networks: [private, render]
     init: true
     read_only: true
     cap_drop: [ALL]
@@ -130,6 +152,8 @@ volumes:
   queue:
   objects:
 networks:
+  render:
+    internal: true
   private:
     internal: true
 

@@ -37,15 +37,23 @@ class Browser:
     async def __aenter__(self):
         try:
             pw = await self.stack.enter_async_context(async_playwright())
-            self.browser = await pw.chromium.launch(
-                chromium_sandbox=sys.platform != "linux" or os.getenv("CHROMIUM_SANDBOX") == "1",
-                env={
-                    key: os.environ[key]
-                    for key in ("SystemRoot", "PATH", "TEMP", "TMP", "HOME", "LANG")
-                    if key in os.environ
-                },
-                args=["--host-resolver-rules=MAP * ~NOTFOUND", "--disable-background-networking"],
-            )
+            endpoint = os.getenv("BROWSER_WS")
+            if endpoint:
+                self.browser = await pw.chromium.connect(endpoint, timeout=10_000)
+            else:
+                self.browser = await pw.chromium.launch(
+                    chromium_sandbox=sys.platform != "linux"
+                    or os.getenv("CHROMIUM_SANDBOX") == "1",
+                    env={
+                        key: os.environ[key]
+                        for key in ("SystemRoot", "PATH", "TEMP", "TMP", "HOME", "LANG")
+                        if key in os.environ
+                    },
+                    args=[
+                        "--host-resolver-rules=MAP * ~NOTFOUND",
+                        "--disable-background-networking",
+                    ],
+                )
             self.stack.push_async_callback(self.browser.close)
             self.context = await self.browser.new_context(
                 viewport={"width": 1280, "height": 800},
